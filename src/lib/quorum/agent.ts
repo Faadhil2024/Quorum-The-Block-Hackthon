@@ -257,6 +257,46 @@ export type SynthesizedAction = {
   acceptanceNotes: string;
 };
 
+/* Words a proposal opens with that the title does not need. */
+const PREAMBLE =
+  /^(?:@\w+[\s,]*)*(?:i (?:think |reckon )?(?:we )?(?:should|would|could|'d)?\s*|we (?:should|could|need to|ought to)\s*|let'?s\s*|can we\s*|please\s*|maybe\s*|propose(?:d)?\s*(?:that\s*)?|suggest(?:ing)?\s*)+/i;
+
+/* Words that place a proposal in the conversation rather than in the
+   work: the thread agreed on "now" and "later", the action does not
+   need to carry them into a backlog. */
+const TRAILING = /\s+(?:now|today|later|first|for now|next|as well|too)\.?$/i;
+
+/** A proposal in the thread, turned into the imperative title docs/06 asks for. */
+function imperativeTitle(proposal: string): string {
+  const firstClause = proposal
+    .replace(/@\w+/g, " ")
+    .split(/(?:[.!?;,]|\bso that\b|\bbecause\b)/i)[0]
+    .replace(PREAMBLE, "")
+    .replace(TRAILING, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (firstClause.length < 4) return "";
+
+  /* Long clauses are cut at a word, never mid-word: a title ending in
+     "…all three surfaces ca" reads like a bug, not a decision. */
+  const title =
+    firstClause.length <= 72
+      ? firstClause
+      : `${firstClause.slice(0, 72).replace(/\s+\S*$/, "")}…`;
+
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+/* The change being asked for is the last thing a human proposed —
+   an imperative, not a question. Everything before it is the
+   reasoning that got there, and the thread title is the question
+   that opened the review, which is rarely the work. */
+function lastProposal(humanMessages: string[]): string | null {
+  const proposals = humanMessages.filter((message) => !message.trim().endsWith("?"));
+  return proposals.at(-1) ?? humanMessages.at(-1) ?? null;
+}
+
 export function synthesizeAction(input: {
   threadTitle: string;
   humanMessages: string[];
@@ -266,11 +306,9 @@ export function synthesizeAction(input: {
   const mapping = findTarget(input.targetKey ?? "");
   const target = input.breadcrumb?.join(" / ") ?? mapping?.breadcrumb.join(" / ") ?? "Unmapped target";
 
-  /* The last thing a human proposed is the change being asked for;
-     everything before it is the reasoning that got there. */
-  const proposal = input.humanMessages.at(-1) ?? input.threadTitle;
-
-  const title = input.threadTitle.trim().replace(/\?$/, "").slice(0, 72);
+  const proposal = lastProposal(input.humanMessages) ?? input.threadTitle;
+  const title =
+    imperativeTitle(proposal) || input.threadTitle.trim().replace(/\?$/, "").slice(0, 72);
 
   return {
     title: title || "Follow-up from review",

@@ -122,6 +122,16 @@ Open `/demo/playground?review=1` and the host app carries a review layer.
 5. **Read it back** at `/quorum/threads` — the same rows, with the reasoning
    and its sources intact for whoever arrives after the session.
 
+### Running it as a scripted demo
+
+Add `&wizard=1` and a hairline strip appears above the toolbar: **→** walks the
+scenario in [`docs/07-DEMO_STORY.md`](docs/07-DEMO_STORY.md) one beat at a time,
+**←** steps back, **shift+→** replays a beat. Nothing is faked — each press
+performs the same interaction a hand would, so the agent thinks, Convex is
+written to, and both windows update. A beat that fails (Context.dev without a
+key) says so and the run carries on. `npx convex run seed:clearReview` returns
+the deployment to a clean review before a rehearsal.
+
 ---
 
 ## The three partner technologies
@@ -151,6 +161,7 @@ All data is synthetic; the host app is a copy running locally.
 
 ## Status
 
-The core journey above works against the hosted Convex deployment. The scripted
-demo wizard in [`docs/09-WIZARD.md`](docs/09-WIZARD.md) is not built — the
-review is driven by hand, which is what the demo shows.
+The core journey above works against the hosted Convex deployment, by hand or
+under the conductor from [`docs/09-DEMO_WIZARD.md`](docs/09-DEMO_WIZARD.md).
+Context.dev is wired but unproven: without `CONTEXT_DEV_API_KEY` the external
+beat reports the lookup as unavailable rather than inventing a citation.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useImperativeHandle, useState, type RefObject } from "react";
 import { useMutation, useQuery } from "convex/react";
 
 import {
@@ -86,6 +86,15 @@ function MessageRow({ message }: { message: Doc<"messages"> & { author: Doc<"use
   );
 }
 
+/* What the demo conductor can ask the panel to do. Every entry is
+   the same function the buttons call, so a scripted step and a hand
+   on the keyboard leave identical rows in Convex. */
+export type ThreadPanelHandle = {
+  send: (text: string, as?: Doc<"users"> | null) => Promise<void>;
+  addToActions: () => Promise<void>;
+  setResolved: (resolved: boolean) => Promise<void>;
+};
+
 export function ThreadPanel({
   preview,
   me,
@@ -95,6 +104,7 @@ export function ThreadPanel({
   open,
   onClose,
   onThreadCreated,
+  controlRef,
 }: {
   preview: Doc<"previews"> | null;
   me: Doc<"users"> | null;
@@ -104,6 +114,7 @@ export function ThreadPanel({
   open: boolean;
   onClose: () => void;
   onThreadCreated: (threadId: Id<"threads">) => void;
+  controlRef?: RefObject<ThreadPanelHandle | null>;
 }) {
   const thread = useQuery(api.threads.get, threadId ? { threadId } : "skip");
   const messages = useQuery(
@@ -165,8 +176,9 @@ export function ThreadPanel({
     }
   }
 
-  async function send(text: string) {
-    if (!me || !preview) return;
+  async function send(text: string, as: Doc<"users"> | null = me) {
+    const author = as ?? me;
+    if (!author || !preview) return;
     setBusy(true);
 
     try {
@@ -178,7 +190,7 @@ export function ThreadPanel({
           previewId: preview._id,
           title: text.replace(/\s+/g, " ").slice(0, 72),
           anchor: draft.anchor,
-          createdByUserId: me._id,
+          createdByUserId: author._id,
           participantIds: [],
         });
         onThreadCreated(currentThreadId);
@@ -187,11 +199,11 @@ export function ThreadPanel({
       await createMessage({
         threadId: currentThreadId,
         authorType: "human",
-        authorUserId: me._id,
+        authorUserId: author._id,
         content: text,
         messageKind: isQuestion(text) ? "question" : "reply",
       });
-      await addParticipant({ threadId: currentThreadId, userId: me._id });
+      await addParticipant({ threadId: currentThreadId, userId: author._id });
 
       /* Tagging pulls someone into the thread for real: they show up
          in the participants, and the thread is now waiting on them. */
@@ -238,6 +250,15 @@ export function ThreadPanel({
 
   const resolved = thread?.status === "resolved";
   const title = thread?.title ?? (draft ? "New thread" : "No thread selected");
+
+  useImperativeHandle(controlRef, () => ({
+    send,
+    addToActions,
+    setResolved: async (next: boolean) => {
+      if (!threadId) return;
+      await setStatus({ threadId, status: next ? "resolved" : "open" });
+    },
+  }));
 
   return (
     <SidePanel

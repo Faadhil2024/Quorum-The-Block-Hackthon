@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "convex/react";
 
 import {
@@ -19,11 +19,13 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ACTORS, type ActorId } from "@/lib/quorum/identity";
 import { QuorumMark } from "../QuorumMark";
+import { DemoConductor } from "../demo/DemoConductor";
+import type { Stage } from "../demo/script";
 import { ThreadMarkers } from "./ThreadMarkers";
-import { ThreadPanel } from "./ThreadPanel";
+import { ThreadPanel, type ThreadPanelHandle } from "./ThreadPanel";
 import { useReviewSession } from "./useReviewSession";
 import { useTargetPicker } from "./useTargetPicker";
-import type { Draft } from "./anchors";
+import { draftFromElement, type Draft } from "./anchors";
 import "./overlay.css";
 
 /* ───────────────────────────────────────────────────────────────
@@ -38,6 +40,13 @@ import "./overlay.css";
    ─────────────────────────────────────────────────────────────── */
 
 type Mode = "browse" | "select" | "draw";
+
+/* `?wizard=1` arms the scripted run from /docs/09. Read the same way
+   as the review flag itself, and only once: the URL cannot change
+   under the overlay without a navigation that remounts it. */
+const subscribeToNothing = () => () => {};
+const readWizardFlag = () =>
+  new URLSearchParams(window.location.search).get("wizard") === "1";
 
 function IconCursor() {
   return (
@@ -97,6 +106,9 @@ export function ReviewOverlay() {
   const [activeThreadId, setActiveThreadId] = useState<Id<"threads"> | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
 
+  const wizard = useSyncExternalStore(subscribeToNothing, readWizardFlag, () => false);
+  const panel = useRef<ThreadPanelHandle | null>(null);
+
   const threadsRef = useRef<HTMLButtonElement | null>(null);
   const actionsRef = useRef<HTMLButtonElement | null>(null);
   const actorRef = useRef<HTMLButtonElement | null>(null);
@@ -127,6 +139,56 @@ export function ReviewOverlay() {
 
   const toggle = (surface: "threads" | "actions" | "actor") =>
     setOpenSurface((current) => (current === surface ? null : surface));
+
+  /* The conductor's one entry point. Each stage is expressed in the
+     same calls the toolbar, the picker and the panel already make,
+     so a scripted run and a hand-driven one are the same run. */
+  const runStage = useCallback(
+    async (stage: Stage) => {
+      switch (stage.kind) {
+        case "mode":
+          setMode(stage.mode);
+          setOpenSurface(null);
+          return;
+
+        case "select": {
+          const element = document.querySelector(`[data-q-target="${stage.targetKey}"]`);
+          if (!element) throw new Error(`No target "${stage.targetKey}" on this page`);
+          /* Bring it into view first and let the scroll settle: the
+             draft carries the rect the highlight is drawn at, and a
+             rect measured mid-scroll lands the selection off target. */
+          element.scrollIntoView({ block: "center", behavior: "smooth" });
+          await new Promise((resolve) => setTimeout(resolve, 420));
+          onPick(draftFromElement(element));
+          return;
+        }
+
+        case "say": {
+          const author = users.find((user) => user.externalId === stage.actor) ?? null;
+          if (!author) throw new Error("The cast is not seeded yet");
+          setActor(stage.actor);
+          await panel.current?.send(stage.text, author);
+          return;
+        }
+
+        case "action":
+          await panel.current?.addToActions();
+          return;
+
+        case "resolve":
+          await panel.current?.setResolved(stage.resolved);
+          return;
+
+        case "surface":
+          setOpenSurface(stage.surface);
+          return;
+
+        case "workspace":
+          window.location.assign("/quorum/threads");
+      }
+    },
+    [onPick, setActor, users],
+  );
 
   return (
     <OverlayRoot>
@@ -316,7 +378,10 @@ export function ReviewOverlay() {
           setDraft(null);
           setActiveThreadId(threadId);
         }}
+        controlRef={panel}
       />
+
+      {wizard && <DemoConductor run={runStage} />}
     </OverlayRoot>
   );
 }

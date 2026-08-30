@@ -1,0 +1,59 @@
+/* ───────────────────────────────────────────────────────────────
+   The conductor strip.
+
+   /docs/09 asks for the wizard to stay minimal while the review is
+   on screen, so it is a single hairline row above the toolbar: where
+   we are, what the next press does, and nothing else. Mono, because
+   it is an interface artifact and not part of the product.
+   ─────────────────────────────────────────────────────────────── */
+
+.q-conductor {
+  position: fixed;
+  left: 50%;
+  bottom: 74px;
+  z-index: var(--q-z-toolbar);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(760px, calc(100vw - 32px));
+  padding: 5px 10px;
+  border: 1px solid var(--q-line);
+  background: var(--q-paper);
+  box-shadow: 0 6px 24px rgba(22, 23, 26, 0.08);
+  transform: translateX(-50%);
+  font: 400 11px/1 var(--q-mono);
+  color: var(--q-muted);
+  white-space: nowrap;
+}
+
+.q-conductor-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--q-ink);
+}
+
+.q-conductor-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--q-ink);
+}
+
+.q-conductor-label.is-running { color: var(--q-signal); }
+
+.q-conductor-failed { color: var(--q-signal); }
+
+.q-conductor-note {
+  padding: 2px 5px;
+  border: 1px solid var(--q-rule);
+  color: var(--q-evidence);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.q-conductor-keys {
+  padding-left: 10px;
+  border-left: 1px solid var(--q-rule);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}

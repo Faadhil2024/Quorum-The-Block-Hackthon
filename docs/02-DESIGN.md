@@ -187,15 +187,19 @@ A blanket `@media (prefers-reduced-motion: reduce)` zeroes every transition and 
 The reference's z-index ladder: `2–7` canvas content · `20–30` rails, HUD, zoom · `34` status · `40` cursor · `45` title card · `50–60` tour, edge panel, topbar · `70` menus · `80` empty state and annotation ink · `90` the mascot layer · `200` launch screen.
 
 ### In Quorum
-Quorum sits over a host app whose own stacking it does not control, so the whole layer starts at **1000** and leaves `0–999` to the host:
+Quorum sits over a host app whose own stacking it does not control, so the whole
+layer starts near the top of the 32-bit range and leaves everything below it to
+the host. `1000` was the first intent, but the Malbank clone floats its assistant
+at `9999` — any ladder a host can reach is not a ladder — so the base moved to
+`2147481000`, keeping the same spacing and the same order:
 
 ```
---q-z-highlight 1010   inspect ring, region marquee
---q-z-marker    1020   thread bubbles
---q-z-panel     1040   side panel
---q-z-toolbar   1060   the bottom bar
---q-z-popover   1080   popovers, menus, tooltips
---q-z-modal     1100
+--q-z-highlight 2147481010   inspect ring, region marquee
+--q-z-marker    2147481020   thread bubbles
+--q-z-panel     2147481040   side panel
+--q-z-toolbar   2147481060   the bottom bar
+--q-z-popover   2147481080   popovers, menus, tooltips
+--q-z-modal     2147481100
 ```
 
 Portalling to `<body>` matters as much as the numbers: a host's `transform` or `overflow: hidden` would otherwise clip the overlay regardless of z-index.
