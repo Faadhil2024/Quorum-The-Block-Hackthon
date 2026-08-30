@@ -17,6 +17,23 @@ const preview = {
   note: "The cloned host app that ships inside Quorum. Reviewed at /demo/playground.",
 };
 
+/* A rehearsal leaves threads behind. `npx convex run seed:clearReview`
+   takes the review back to an empty preview without touching the cast
+   or the preview itself, so the demo can be run again from the top. */
+export const clearReview = mutation({
+  args: {},
+  handler: async ({ db }) => {
+    let removed = 0;
+    for (const table of ["messages", "actions", "threads", "presence"] as const) {
+      for (const row of await db.query(table).collect()) {
+        await db.delete(row._id);
+        removed += 1;
+      }
+    }
+    return { removed };
+  },
+});
+
 export const demo = mutation({
   args: {},
   handler: async ({ db }) => {

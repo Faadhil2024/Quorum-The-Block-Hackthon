@@ -57,14 +57,15 @@
   --q-snap:     170ms;   /* the inspect ring moving to a target  */
 
   /* ── layering ──────────────────────────────────────────────────
-     The overlay must never fight the host app it sits over, so the
-     whole Quorum layer starts at 1000 and the host keeps 0–999. */
-  --q-z-highlight:  1010;  /* inspect ring, region marquee       */
-  --q-z-marker:     1020;  /* thread bubbles on the canvas       */
-  --q-z-panel:      1040;  /* side panel                         */
-  --q-z-toolbar:    1060;  /* the persistent bottom bar          */
-  --q-z-popover:    1080;  /* popovers, menus, tooltips          */
-  --q-z-modal:      1100;
+     The review layer sits over a host app whose stacking it does not
+     control — host widgets reach 9999 — so it starts near the top of
+     the range rather than asking the host to stay below it. */
+  --q-z-highlight:  2147481010;  /* inspect ring, region marquee */
+  --q-z-marker:     2147481020;  /* thread bubbles on the canvas */
+  --q-z-panel:      2147481040;  /* side panel                   */
+  --q-z-toolbar:    2147481060;  /* the persistent bottom bar    */
+  --q-z-popover:    2147481080;  /* popovers, menus, tooltips    */
+  --q-z-modal:      2147481100;
 }
 
 :root[data-theme="dark"] {

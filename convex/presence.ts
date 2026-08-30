@@ -14,6 +14,25 @@ export const listActive = query({
       .collect(),
 });
 
+/* Who to draw in the presence stack: the active rows with their
+   users attached, newest heartbeat first. */
+export const listActiveWithUsers = query({
+  args: { previewId: v.id("previews"), activeSince: v.number() },
+  handler: async ({ db }, { previewId, activeSince }) => {
+    const rows = await db
+      .query("presence")
+      .withIndex("by_preview_last_seen", (q) =>
+        q.eq("previewId", previewId).gte("lastSeenAt", activeSince),
+      )
+      .collect();
+
+    const withUsers = await Promise.all(
+      rows.map(async (row) => ({ ...row, user: await db.get(row.userId) })),
+    );
+    return withUsers.filter((row) => row.user !== null);
+  },
+});
+
 export const heartbeat = mutation({
   args: {
     previewId: v.id("previews"),

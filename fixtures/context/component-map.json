@@ -1,5 +1,5 @@
 {
-  "note": "Curated target map for the scripted scenario. Per /docs/05-INTEGRATIONS.md it is acceptable to hand-map the demo target rather than index the codebase.",
+  "note": "Curated target map for the scripted scenario. Per /docs/05-INTEGRATIONS.md it is acceptable to hand-map the demo target rather than index the codebase. `data-q-target` on the host element carries the key; anything unmapped still opens a thread, with a breadcrumb derived from the DOM.",
   "targets": [
     {
       "key": "ai-insight-prompt",
@@ -12,6 +12,30 @@
         "Empty state"
       ],
       "sharedComponentNote": "The base component is shared across three surfaces. Changing it everywhere affects all three and needs broader validation."
+    },
+    {
+      "key": "spending-summary",
+      "label": "Spending summary",
+      "breadcrumb": ["Dashboard", "SpendingSummary"],
+      "surface": "/demo/playground",
+      "sharedWith": ["Dashboard"],
+      "sharedComponentNote": "Dashboard-only. Changes here do not reach other surfaces."
+    },
+    {
+      "key": "balance-widget",
+      "label": "Balance widget",
+      "breadcrumb": ["Dashboard", "BalanceWidget"],
+      "surface": "/demo/playground",
+      "sharedWith": ["Dashboard", "Mobile home"],
+      "sharedComponentNote": "The balance figure is mirrored on the mobile home screen."
+    },
+    {
+      "key": "transactions-table",
+      "label": "Transactions table",
+      "breadcrumb": ["Dashboard", "TransactionsTable"],
+      "surface": "/demo/playground",
+      "sharedWith": ["Dashboard"],
+      "sharedComponentNote": "Dashboard-only."
     }
   ]
 }

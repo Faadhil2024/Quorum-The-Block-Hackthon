@@ -7,6 +7,12 @@ export const listByPreview = query({
     db.query("actions").withIndex("by_preview", (q) => q.eq("previewId", previewId)).order("desc").collect(),
 });
 
+export const listByThread = query({
+  args: { threadId: v.id("threads") },
+  handler: ({ db }, { threadId }) =>
+    db.query("actions").withIndex("by_thread", (q) => q.eq("threadId", threadId)).collect(),
+});
+
 export const create = mutation({
   args: {
     previewId: v.id("previews"),

@@ -166,6 +166,7 @@ export function Popover({
     <div
       ref={selfRef}
       className={`q-popover${open && pos ? " is-on" : ""}`}
+      data-quorum-overlay=""
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, minWidth }}
       role="dialog"
       aria-hidden={!open}
@@ -237,6 +238,7 @@ export function Tooltip({
     <div
       ref={selfRef}
       className={`q-tooltip${open && pos ? " is-on" : ""}`}
+      data-quorum-overlay=""
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
       role="tooltip"
     >
