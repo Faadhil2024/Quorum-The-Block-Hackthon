@@ -12,8 +12,16 @@ Quorum turns the running product into the surface where that happens.
 ## Run it
 
 ```bash
-npm install && npm run dev
+npm install
+echo 'NEXT_PUBLIC_CONVEX_URL=https://<your-deployment>.convex.cloud' > .env.local
+npx convex run seed:demo       # participants + the reviewable preview
+npm run dev
 ```
+
+The backend is a hosted Convex deployment, so two browsers pointed at the same
+`NEXT_PUBLIC_CONVEX_URL` review the same product together. `CONTEXT_DEV_API_KEY`
+is optional: without it the agent says the external lookup is unavailable rather
+than inventing an answer.
 
 | Route | What it is |
 |---|---|
@@ -86,7 +94,7 @@ src/
     demo/                cloned Malbank components  ← vendored
     quorum/
       primitives/        generic, reusable
-      overlay/           review chrome (shell)
+      overlay/           the review layer over the host
       workspace/         the workspace frame
   lib/quorum/            typed fixture access
 fixtures/                seeded demo context
@@ -95,13 +103,54 @@ docs/                    the source of truth
 
 ---
 
+## The review, end to end
+
+Open `/demo/playground?review=1` and the host app carries a review layer.
+
+1. **Select** an element — the AI nudge inside Spending Summary — or **draw**
+   over a region. Either opens a thread anchored to what was picked, so the
+   conversation keeps its subject when the page scrolls or re-renders.
+2. **Ask.** A question goes to the agent, which answers from a source it names:
+   the product rationale, the design-review playbook, analytics precedent, or
+   the open web through Context.dev. When nothing documents the behaviour it
+   says so and asks for the person who knows, instead of inferring.
+3. **Tag a teammate.** `@Rohan` routes the question to a human; switch actor
+   with `?as=rohan` in a second window and the reply lands live in the first.
+4. **Turn it into work.** *Add to actions* synthesises the decision into a
+   titled action with target, scope, and acceptance notes; *Resolve* closes the
+   thread.
+5. **Read it back** at `/quorum/threads` — the same rows, with the reasoning
+   and its sources intact for whoever arrives after the session.
+
+---
+
+## The three partner technologies
+
+**Convex** is the backend, not a store behind an API. Threads, messages,
+actions, presence, and previews are Convex tables (`convex/schema.ts`); every
+surface subscribes with `useQuery`, so a reply, an action, or a resolve moves
+both windows at once with no refetch and no socket code. The workspace counts
+are derived in queries rather than cached in the client. Presence is a
+heartbeat row with a three-beat liveness window.
+
+**Context.dev** is the agent's route to evidence that is not in the repo. When
+a question reaches past the codebase — how comparable finance products
+introduce an AI assistant — `src/lib/quorum/agent.ts` calls Context.dev and
+cites what comes back with a `fetched` provenance mark, distinct from cited
+local sources and from inference. Without a key the route reports the lookup as
+unavailable; the demo never fabricates an external citation.
+
+**Devin** built the collaboration layer: the Convex schema and functions, the
+overlay hit-testing and region anchoring, the thread panel, the agent routing
+and its provenance rules, presence, actions, and the live workspace — on top of
+a design system and a vendored host app that already existed.
+
+All data is synthetic; the host app is a copy running locally.
+
+---
+
 ## Status
 
-Foundation only. Scaffolding, design system, primitives, the cloned host, and
-the application shells are in place. The collaboration layer — Convex, threads,
-messages, realtime, presence, selection, the agent, Context.dev, actions, and
-the demo wizard — is not built yet. See [`docs/10-BUILD_PLAN.md`](docs/10-BUILD_PLAN.md).
-
-Placeholder states throughout say what will be there rather than showing a
-zero, because nothing has been counted yet and that is not the same as having
-counted nothing.
+The core journey above works against the hosted Convex deployment. The scripted
+demo wizard in [`docs/09-WIZARD.md`](docs/09-WIZARD.md) is not built — the
+review is driven by hand, which is what the demo shows.
