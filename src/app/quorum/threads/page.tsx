@@ -15,6 +15,7 @@ import {
   type Person,
   type Provenance,
 } from "@/components/quorum/primitives";
+import { Rich } from "@/components/quorum/overlay/Rich";
 import "@/components/quorum/overlay/overlay.css";
 
 /* ───────────────────────────────────────────────────────────────
@@ -46,6 +47,11 @@ const SOURCE_LABEL: Record<string, { label: string; provenance: Provenance }> = 
   system: { label: "Quorum", provenance: "inferred" },
 };
 
+/** A one-line preview: no emphasis marks, no paragraph breaks. */
+function plain(text: string): string {
+  return text.replace(/\*\*/g, "").replace(/\s*\n+\s*/g, " ");
+}
+
 /* The workspace shows the conversation itself, not a count of it: a
    reviewer arriving after the session needs the reasoning and the
    sources, which is the whole reason the thread was worth keeping. */
@@ -72,7 +78,7 @@ function ThreadConversation({ threadId }: { threadId: Id<"threads"> }) {
               <span className="q-msg-name">{message.author?.name ?? "Unknown"}</span>
               <span className="q-msg-role">{message.author?.role}</span>
             </div>
-            <p className="q-msg-p">{message.content}</p>
+            <Rich text={message.content} />
             {source && (
               <SourceChips>
                 <SourceChip
@@ -273,7 +279,7 @@ export default function ThreadsPage() {
                       >
                         <span className="q-ws-row-t">{thread.title}</span>
                         {thread.lastMessage && (
-                          <span className="q-ws-row-url">{thread.lastMessage.content}</span>
+                          <span className="q-ws-row-url">{plain(thread.lastMessage.content)}</span>
                         )}
                         <div className="q-ws-row-meta">
                           <span>{thread.anchorType} anchor</span>

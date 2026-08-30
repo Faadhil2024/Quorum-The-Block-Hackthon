@@ -18,6 +18,7 @@ import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { targets } from "@/lib/quorum/targets";
 import { anchorLabel, type Anchor, type Draft } from "./anchors";
 import { Composer, isQuestion, mentionedUsers } from "./Composer";
+import { Rich } from "./Rich";
 
 /* ───────────────────────────────────────────────────────────────
    ThreadPanel — the conversation surface.
@@ -41,27 +42,6 @@ const SOURCE_LABEL: Record<SourceType, { label: string; provenance: Provenance }
   human: { label: "Needs a person", provenance: "human" },
   system: { label: "Quorum", provenance: "inferred" },
 };
-
-/* The agent's answers carry **emphasis** for the criterion names and
-   the source titles. Rendering just that, rather than reaching for a
-   markdown dependency, keeps the message surface predictable. */
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {text.split("\n\n").map((paragraph, index) => (
-        <p key={index} className="q-msg-p">
-          {paragraph.split(/(\*\*[^*]+\*\*)/g).map((part, partIndex) =>
-            part.startsWith("**") && part.endsWith("**") ? (
-              <strong key={partIndex}>{part.slice(2, -2)}</strong>
-            ) : (
-              <span key={partIndex}>{part}</span>
-            ),
-          )}
-        </p>
-      ))}
-    </>
-  );
-}
 
 function breadcrumbTargetKey(breadcrumb: string[] | undefined): string | undefined {
   if (!breadcrumb) return undefined;
@@ -223,6 +203,10 @@ export function ThreadPanel({
       const taggedHuman = tagged.some((user) => user.role !== "agent");
       if (isQuestion(text) && !taggedHuman) {
         await runAgent(currentThreadId, text);
+      } else {
+        /* The trace describes the agent's last turn; once someone
+           says something the agent did not answer, it is stale. */
+        setThinking(null);
       }
     } finally {
       setBusy(false);
