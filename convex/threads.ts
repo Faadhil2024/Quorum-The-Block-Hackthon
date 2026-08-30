@@ -76,6 +76,35 @@ export const listByPreviewWithSummary = query({
   },
 });
 
+export const get = query({
+  args: { threadId: v.id("threads") },
+  handler: async ({ db }, { threadId }) => {
+    const thread = await db.get(threadId);
+    if (!thread) return null;
+
+    const participants = (
+      await Promise.all(thread.participantIds.map((id) => db.get(id)))
+    ).filter((user) => user !== null);
+    return { ...thread, participants };
+  },
+});
+
+/* Anyone who speaks in a thread belongs to it — that is how a tagged
+   PM joins the faces on the marker without a separate invite step. */
+export const addParticipant = mutation({
+  args: { threadId: v.id("threads"), userId: v.id("users") },
+  handler: async ({ db }, { threadId, userId }) => {
+    const thread = await db.get(threadId);
+    if (!thread) throw new Error("Thread not found");
+    if (thread.participantIds.includes(userId)) return;
+
+    await db.patch(threadId, {
+      participantIds: [...thread.participantIds, userId],
+      updatedAt: Date.now(),
+    });
+  },
+});
+
 export const create = mutation({
   args: {
     previewId: v.id("previews"),

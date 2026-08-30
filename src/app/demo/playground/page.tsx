@@ -97,7 +97,7 @@ function SpendingSummaryWrapper({ midVisible }: { midVisible: boolean }) {
       } as React.CSSProperties}
     >
       {/* Shimmer scoped to the inner white card only */}
-      <div style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden", borderRadius: 12 }}>
+      <div data-q-target="spending-summary" style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden", borderRadius: 12 }}>
         {midVisible && (
           <span
             aria-hidden="true"
@@ -122,6 +122,9 @@ function SpendingSummaryWrapper({ midVisible }: { midVisible: boolean }) {
         flexShrink: 0,
         transition: "max-height 0.5s ease-out 0.15s, opacity 0.5s ease-out 0.15s" }}>
         <button
+          /* The scripted review target. `data-q-target` maps it to the
+             curated breadcrumb in /fixtures/context/component-map.json. */
+          data-q-target="ai-insight-prompt"
           onClick={() => { sessionStorage.setItem("mal-ai-firsttime", "true"); router.push("/demo/playground/assistant"); }}
           style={{
             width: "100%", paddingLeft: 8, paddingRight: 8, paddingTop: 8, paddingBottom: 8,
@@ -165,7 +168,7 @@ function LayoutBefore({ midVisible }: { midVisible: boolean }) {
           display: "grid",
           gridTemplateRows: "1fr auto",
           gap: 16 }}>
-          <BalanceWidget />
+          <div data-q-target="balance-widget" style={{ minHeight: 0 }}><BalanceWidget /></div>
           <div style={{ display: "flex", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0 }}><IncomeWidget /></div>
             <div style={{ flex: 1, minWidth: 0 }}><ExpenseWidget /></div>
@@ -176,7 +179,7 @@ function LayoutBefore({ midVisible }: { midVisible: boolean }) {
           <SpendingSummaryWrapper midVisible={midVisible} />
         </div>
       </div>
-      <TransactionsTable />
+      <div data-q-target="transactions-table"><TransactionsTable /></div>
     </>
   );
 }

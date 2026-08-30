@@ -24,6 +24,25 @@ export const listByThread = query({
     db.query("messages").withIndex("by_thread", (q) => q.eq("threadId", threadId)).collect(),
 });
 
+/* The thread view: every message with its author resolved, so the
+   panel renders a name and a face without a second round trip. */
+export const listByThreadWithAuthors = query({
+  args: { threadId: v.id("threads") },
+  handler: async ({ db }, { threadId }) => {
+    const messages = await db
+      .query("messages")
+      .withIndex("by_thread", (q) => q.eq("threadId", threadId))
+      .collect();
+
+    return Promise.all(
+      messages.map(async (message) => ({
+        ...message,
+        author: message.authorUserId ? await db.get(message.authorUserId) : null,
+      })),
+    );
+  },
+});
+
 export const create = mutation({
   args: {
     threadId: v.id("threads"),
