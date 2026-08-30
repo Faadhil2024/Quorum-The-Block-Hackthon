@@ -6,7 +6,16 @@ import { useQuery } from "convex/react";
 
 import { api } from "../../../../convex/_generated/api";
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
-import { AvatarStack, SkeletonLines, type Person } from "@/components/quorum/primitives";
+import {
+  Avatar,
+  AvatarStack,
+  SkeletonLines,
+  SourceChip,
+  SourceChips,
+  type Person,
+  type Provenance,
+} from "@/components/quorum/primitives";
+import "@/components/quorum/overlay/overlay.css";
 
 /* ───────────────────────────────────────────────────────────────
    Threads — the two-column workspace, read from Convex.
@@ -28,6 +37,59 @@ const ROLE_LABEL: Record<Doc<"users">["role"], string> = {
   agent: "Agent",
 };
 
+const SOURCE_LABEL: Record<string, { label: string; provenance: Provenance }> = {
+  repo: { label: "Product rationale", provenance: "cited" },
+  internal_doc: { label: "Design review playbook", provenance: "cited" },
+  analytics: { label: "Analytics precedent", provenance: "fetched" },
+  context_dev: { label: "External reference · Context.dev", provenance: "fetched" },
+  human: { label: "Needs a person", provenance: "human" },
+  system: { label: "Quorum", provenance: "inferred" },
+};
+
+/* The workspace shows the conversation itself, not a count of it: a
+   reviewer arriving after the session needs the reasoning and the
+   sources, which is the whole reason the thread was worth keeping. */
+function ThreadConversation({ threadId }: { threadId: Id<"threads"> }) {
+  const messages = useQuery(api.messages.listByThreadWithAuthors, { threadId });
+
+  if (messages === undefined) return <SkeletonLines lines={3} />;
+
+  return (
+    <div className="q-ws-convo">
+      {messages.map((message) => {
+        const source = message.sourceType ? SOURCE_LABEL[message.sourceType] : null;
+        return (
+          <div key={message._id} className={`q-msg${message.authorType === "agent" ? " is-agent" : ""}`}>
+            <div className="q-msg-head">
+              <Avatar
+                person={{
+                  id: message.author?._id ?? "unknown",
+                  name: message.author?.name ?? "Unknown",
+                  role: message.author?.role,
+                }}
+                size={20}
+              />
+              <span className="q-msg-name">{message.author?.name ?? "Unknown"}</span>
+              <span className="q-msg-role">{message.author?.role}</span>
+            </div>
+            <p className="q-msg-p">{message.content}</p>
+            {source && (
+              <SourceChips>
+                <SourceChip
+                  label={source.label}
+                  provenance={source.provenance}
+                  detail={message.sourceMeta?.excerpt}
+                  href={message.sourceMeta?.url}
+                />
+              </SourceChips>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function toPerson(user: Doc<"users">): Person {
   return {
     id: user._id,
@@ -41,6 +103,7 @@ function toPerson(user: Doc<"users">): Person {
 export default function ThreadsPage() {
   const [filter, setFilter] = useState<Filter>("Open");
   const [selectedId, setSelectedId] = useState<Id<"previews"> | null>(null);
+  const [expandedId, setExpandedId] = useState<Id<"threads"> | null>(null);
 
   const previews = useQuery(api.previews.listWithCounts);
   const selected = previews?.find((p) => p._id === selectedId) ?? previews?.[0] ?? null;
@@ -190,7 +253,24 @@ export default function ThreadsPage() {
                     )}
 
                     {threads?.map((thread) => (
-                      <div key={thread._id} className="q-ws-row">
+                      <div
+                        key={thread._id}
+                        className={expandedId === thread._id ? "q-ws-row is-on" : "q-ws-row"}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() =>
+                          setExpandedId((current) =>
+                            current === thread._id ? null : thread._id,
+                          )
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            setExpandedId((current) =>
+                              current === thread._id ? null : thread._id,
+                            );
+                          }
+                        }}
+                      >
                         <span className="q-ws-row-t">{thread.title}</span>
                         {thread.lastMessage && (
                           <span className="q-ws-row-url">{thread.lastMessage.content}</span>
@@ -209,6 +289,10 @@ export default function ThreadsPage() {
                             />
                           </span>
                         </div>
+
+                        {expandedId === thread._id && (
+                          <ThreadConversation threadId={thread._id} />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -233,8 +317,10 @@ export default function ThreadsPage() {
                     <div key={action._id} className="q-ws-row">
                       <span className="q-ws-row-t">{action.title}</span>
                       <span className="q-ws-row-url">{action.targetDescription}</span>
+                      <p className="q-ws-action-line">{action.summary}</p>
+                      <p className="q-ws-action-line is-scope">{action.scopeNotes}</p>
                       <div className="q-ws-row-meta">
-                        <span>{action.summary}</span>
+                        <span>{action.acceptanceNotes}</span>
                       </div>
                     </div>
                   ))}

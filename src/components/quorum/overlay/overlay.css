@@ -218,6 +218,22 @@
   color: var(--q-muted);
 }
 
+/* ── conversation inside the workspace ──────────────────────── */
+
+.q-ws-convo {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--q-rule);
+}
+
+.q-ws-action-line {
+  margin: 2px 0 0;
+  font: 400 12px/1.55 var(--q-body);
+  color: var(--q-ink);
+}
+
+.q-ws-action-line.is-scope { color: var(--q-muted); }
+
 /* ── mention menu ───────────────────────────────────────────── */
 
 .q-mentions {

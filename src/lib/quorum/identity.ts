@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-import { ACTORS, normalizeActor, type ActorId } from "./cast";
+import { normalizeActor, type ActorId } from "./cast";
 
 /* ───────────────────────────────────────────────────────────────
    Who the browser is acting as.
