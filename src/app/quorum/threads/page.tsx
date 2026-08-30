@@ -2,40 +2,67 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AvatarStack, type Person } from "@/components/quorum/primitives";
+import { useQuery } from "convex/react";
+
+import { api } from "../../../../convex/_generated/api";
+import type { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { AvatarStack, SkeletonLines, type Person } from "@/components/quorum/primitives";
 
 /* ───────────────────────────────────────────────────────────────
-   Threads — the two-column shell.
+   Threads — the two-column workspace, read from Convex.
 
-   Shell and placeholder states only. The reviews, threads, messages
-   and actions all arrive from Convex tomorrow; today this page
-   establishes the layout they land in and shows, honestly, that
-   nothing is stored yet.
-
-   The one thing that is real is the review row, because the preview
-   it points at genuinely exists inside this project. Its counts read
-   as em dashes rather than zeros: nothing has been counted yet,
-   which is not the same as having counted nothing.
+   Every number here is derived from stored rows, so a thread opened
+   in another window moves the counts in this one without a reload.
+   Nothing renders a zero before its subscription resolves — a
+   skeleton holds the space instead, because not having counted yet
+   is not the same as having counted nothing.
    ─────────────────────────────────────────────────────────────── */
 
-/* Seeded participants from /docs/08-DEMO_DATA.md — used here only to
-   show the avatar stack in situ. */
-const PARTICIPANTS: Person[] = [
-  { id: "u_maya", name: "Maya", role: "Designer", active: true },
-  { id: "u_rohan", name: "Rohan", role: "PM", active: true },
-  { id: "u_arun", name: "Arun", role: "Engineer", active: false },
-];
-
 const FILTERS = ["Open", "Resolved", "Actions"] as const;
+type Filter = (typeof FILTERS)[number];
+
+const ROLE_LABEL: Record<Doc<"users">["role"], string> = {
+  pm: "PM",
+  designer: "Designer",
+  engineer: "Engineer",
+  agent: "Agent",
+};
+
+function toPerson(user: Doc<"users">): Person {
+  return {
+    id: user._id,
+    name: user.name,
+    role: ROLE_LABEL[user.role],
+    active: user.isActive,
+    avatarUrl: user.avatarUrl,
+  };
+}
 
 export default function ThreadsPage() {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Open");
+  const [filter, setFilter] = useState<Filter>("Open");
+  const [selectedId, setSelectedId] = useState<Id<"previews"> | null>(null);
+
+  const previews = useQuery(api.previews.listWithCounts);
+  const selected = previews?.find((p) => p._id === selectedId) ?? previews?.[0] ?? null;
+
+  /* `"skip"` holds the hook in place while there is no preview to ask
+     about — the alternative is a conditional hook. */
+  const threads = useQuery(
+    api.threads.listByPreviewWithSummary,
+    selected && filter !== "Actions"
+      ? { previewId: selected._id, status: filter === "Resolved" ? "resolved" : "open" }
+      : "skip",
+  );
+  const actions = useQuery(
+    api.actions.listByPreview,
+    selected ? { previewId: selected._id } : "skip",
+  );
 
   return (
     <>
       <header className="q-ws-head">
         <h1 className="q-ws-h1">Threads</h1>
-        <span className="q-ws-head-note">foundation · no data layer yet</span>
+        <span className="q-ws-head-note">live · Convex</span>
       </header>
 
       <div className="q-ws-cols">
@@ -59,27 +86,48 @@ export default function ThreadsPage() {
           </div>
 
           <div className="q-ws-col-body">
-            <div className="q-ws-row is-on" aria-current="true">
-              <span className="q-ws-row-t">Malbank / Aql AI</span>
-              <span className="q-ws-row-url">/demo/playground</span>
-              <div className="q-ws-row-meta">
-                <span className="q-ws-open">— open</span>
-                <span className="q-ws-sep">·</span>
-                <span>— resolved</span>
-                <span className="q-ws-sep">·</span>
-                <span>— actions</span>
-                <span style={{ marginLeft: "auto" }}>
-                  <AvatarStack people={PARTICIPANTS} size={20} showPresence={false} />
-                </span>
-              </div>
-            </div>
+            {previews === undefined && <SkeletonLines lines={3} />}
 
-            <div className="q-ws-empty">
-              <p className="q-ws-empty-s">
-                One preview is seeded. Reviews appear here as threads are opened
-                against them.
-              </p>
-            </div>
+            {previews?.map((preview) => (
+              <div
+                key={preview._id}
+                className={preview._id === selected?._id ? "q-ws-row is-on" : "q-ws-row"}
+                role="button"
+                tabIndex={0}
+                aria-current={preview._id === selected?._id}
+                onClick={() => setSelectedId(preview._id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setSelectedId(preview._id);
+                }}
+              >
+                <span className="q-ws-row-t">{preview.name}</span>
+                <span className="q-ws-row-url">{preview.url}</span>
+                <div className="q-ws-row-meta">
+                  <span className="q-ws-open">{preview.openCount} open</span>
+                  <span className="q-ws-sep">·</span>
+                  <span>{preview.resolvedCount} resolved</span>
+                  <span className="q-ws-sep">·</span>
+                  <span>{preview.actionCount} actions</span>
+                  <span style={{ marginLeft: "auto" }}>
+                    <AvatarStack
+                      people={preview.participants.map(toPerson)}
+                      size={20}
+                      showPresence={false}
+                    />
+                  </span>
+                </div>
+              </div>
+            ))}
+
+            {previews?.length === 0 && (
+              <div className="q-ws-empty">
+                <p className="q-ws-empty-s">
+                  Nothing is seeded on this deployment. Run{" "}
+                  <code>npx convex run seed:demo</code> to load the participants and
+                  the Malbank preview.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
@@ -90,53 +138,109 @@ export default function ThreadsPage() {
           </div>
 
           <div className="q-ws-col-body">
-            <div className="q-ws-detail">
-              <div className="q-ws-detail-head">
-                <div>
-                  <h2 className="q-ws-detail-t">Malbank / Aql AI</h2>
-                  <Link className="q-ws-detail-url" href="/demo/playground">
-                    /demo/playground
-                    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"
-                         fill="none" stroke="currentColor" strokeWidth="1.2"
-                         strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3.5 1.5h5v5M8.5 1.5L3 7M6 8.5H1.5V4" />
-                    </svg>
-                  </Link>
-                </div>
-                <div className="q-ws-detail-side">
-                  <AvatarStack people={PARTICIPANTS} size={26} />
-                </div>
+            {!selected ? (
+              <div className="q-ws-empty">
+                <p className="q-ws-empty-s">
+                  {previews === undefined
+                    ? "Connecting to the deployment…"
+                    : "Select a review."}
+                </p>
               </div>
+            ) : (
+              <div className="q-ws-detail">
+                <div className="q-ws-detail-head">
+                  <div>
+                    <h2 className="q-ws-detail-t">{selected.name}</h2>
+                    <Link className="q-ws-detail-url" href={selected.url}>
+                      {selected.url}
+                      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"
+                           fill="none" stroke="currentColor" strokeWidth="1.2"
+                           strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3.5 1.5h5v5M8.5 1.5L3 7M6 8.5H1.5V4" />
+                      </svg>
+                    </Link>
+                  </div>
+                  <div className="q-ws-detail-side">
+                    <AvatarStack people={selected.participants.map(toPerson)} size={26} />
+                  </div>
+                </div>
 
-              <div className="q-ws-stats">
-                <div className="q-ws-stat"><b>—</b><span>Open</span></div>
-                <div className="q-ws-stat"><b>—</b><span>Resolved</span></div>
-                <div className="q-ws-stat"><b>—</b><span>Actions</span></div>
-              </div>
+                <div className="q-ws-stats">
+                  <div className="q-ws-stat"><b>{selected.openCount}</b><span>Open</span></div>
+                  <div className="q-ws-stat"><b>{selected.resolvedCount}</b><span>Resolved</span></div>
+                  <div className="q-ws-stat"><b>{selected.actionCount}</b><span>Actions</span></div>
+                </div>
 
-              <div className="q-ws-section">
-                <h3 className="q-ws-section-h">Conversations</h3>
-                <div className="q-ws-ghost">
-                  <span className="q-ws-ghost-label">Reserved</span>
-                  <p className="q-ws-empty-s">
-                    Expandable thread conversations land here — each one anchored to
-                    the element or region it was opened on, with the agent and human
-                    replies in a single sequence.
-                  </p>
+                {filter !== "Actions" && (
+                  <div className="q-ws-section">
+                    <h3 className="q-ws-section-h">
+                      Conversations{filter === "Resolved" ? " · resolved" : ""}
+                    </h3>
+
+                    {threads === undefined && <SkeletonLines lines={2} />}
+
+                    {threads?.length === 0 && (
+                      <div className="q-ws-ghost">
+                        <span className="q-ws-ghost-label">Nothing yet</span>
+                        <p className="q-ws-empty-s">
+                          Threads opened against {selected.url} appear here, each
+                          anchored to the element or region it was opened on.
+                        </p>
+                      </div>
+                    )}
+
+                    {threads?.map((thread) => (
+                      <div key={thread._id} className="q-ws-row">
+                        <span className="q-ws-row-t">{thread.title}</span>
+                        {thread.lastMessage && (
+                          <span className="q-ws-row-url">{thread.lastMessage.content}</span>
+                        )}
+                        <div className="q-ws-row-meta">
+                          <span>{thread.anchorType} anchor</span>
+                          <span className="q-ws-sep">·</span>
+                          <span>{thread.messageCount} messages</span>
+                          <span className="q-ws-sep">·</span>
+                          <span>{thread.actionCount} actions</span>
+                          <span style={{ marginLeft: "auto" }}>
+                            <AvatarStack
+                              people={thread.participants.map(toPerson)}
+                              size={20}
+                              showPresence={false}
+                            />
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="q-ws-section">
+                  <h3 className="q-ws-section-h">Actions</h3>
+
+                  {actions === undefined && <SkeletonLines lines={2} />}
+
+                  {actions?.length === 0 && (
+                    <div className="q-ws-ghost">
+                      <span className="q-ws-ghost-label">Nothing yet</span>
+                      <p className="q-ws-empty-s">
+                        Action items synthesised from those threads, each carrying its
+                        target, scope and acceptance guidance.
+                      </p>
+                    </div>
+                  )}
+
+                  {actions?.map((action) => (
+                    <div key={action._id} className="q-ws-row">
+                      <span className="q-ws-row-t">{action.title}</span>
+                      <span className="q-ws-row-url">{action.targetDescription}</span>
+                      <div className="q-ws-row-meta">
+                        <span>{action.summary}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-
-              <div className="q-ws-section">
-                <h3 className="q-ws-section-h">Actions</h3>
-                <div className="q-ws-ghost">
-                  <span className="q-ws-ghost-label">Reserved</span>
-                  <p className="q-ws-empty-s">
-                    Action items synthesised from those threads, each carrying its
-                    target, scope and acceptance guidance.
-                  </p>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </section>
       </div>

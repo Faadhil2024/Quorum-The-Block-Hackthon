@@ -1,5 +1,7 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type DatabaseReader } from "./_generated/server";
 import { v } from "convex/values";
+
+import type { Id } from "./_generated/dataModel";
 
 const status = v.union(v.literal("open"), v.literal("resolved"));
 const anchor = v.union(
@@ -22,23 +24,55 @@ const anchor = v.union(
   }),
 );
 
-export const listByPreview = query({
-  args: { previewId: v.id("previews"), status: v.optional(status) },
-  handler: ({ db }, args) => {
-    if (args.status) {
-      return db
-        .query("threads")
-        .withIndex("by_preview_status", (q) =>
-          q.eq("previewId", args.previewId).eq("status", args.status!),
-        )
-        .order("desc")
-        .collect();
-    }
+type ListArgs = { previewId: Id<"previews">; status?: "open" | "resolved" };
+
+function threadsByPreview(db: DatabaseReader, args: ListArgs) {
+  if (args.status) {
     return db
       .query("threads")
-      .withIndex("by_preview", (q) => q.eq("previewId", args.previewId))
+      .withIndex("by_preview_status", (q) =>
+        q.eq("previewId", args.previewId).eq("status", args.status!),
+      )
       .order("desc")
       .collect();
+  }
+  return db
+    .query("threads")
+    .withIndex("by_preview", (q) => q.eq("previewId", args.previewId))
+    .order("desc")
+    .collect();
+}
+
+export const listByPreview = query({
+  args: { previewId: v.id("previews"), status: v.optional(status) },
+  handler: ({ db }, args) => threadsByPreview(db, args),
+});
+
+/* The same list, plus what a row in the workspace shows without
+   opening the thread: who is in it, how many messages, the last one. */
+export const listByPreviewWithSummary = query({
+  args: { previewId: v.id("previews"), status: v.optional(status) },
+  handler: async ({ db }, args) => {
+    const threads = await threadsByPreview(db, args);
+
+    return Promise.all(
+      threads.map(async (thread) => {
+        const messages = await db
+          .query("messages")
+          .withIndex("by_thread", (q) => q.eq("threadId", thread._id))
+          .collect();
+        const participants = (
+          await Promise.all(thread.participantIds.map((id) => db.get(id)))
+        ).filter((user) => user !== null);
+
+        return {
+          ...thread,
+          participants,
+          messageCount: messages.length,
+          lastMessage: messages.at(-1) ?? null,
+        };
+      }),
+    );
   },
 });
 
